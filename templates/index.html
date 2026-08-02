@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Config Audit — Web App Scanner</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="case-mark">CASE&nbsp;FILE</div>
+    <h1>Configuration Audit</h1>
+    <p class="sub">Read-only inspection of headers, cookies, TLS, and common exposure paths — with plain-language fixes.</p>
+    <nav class="masthead-nav">
+      <a href="{{ url_for('index') }}" class="active">New scan</a>
+      <a href="{{ url_for('history') }}">Remediation tracker</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="intake">
+    <form method="POST" class="intake-form">
+      <label for="url">Target URL</label>
+      <div class="intake-row">
+        <input type="text" id="url" name="url" placeholder="example.com" value="{{ target }}" autocomplete="off" required>
+        <button type="submit">Run audit</button>
+      </div>
+      <p class="intake-note">Only scan sites you own or are authorized to test. This tool sends normal, read-only requests — no exploit payloads.</p>
+    </form>
+  </section>
+
+  {% if result %}
+    {% if not result.ok %}
+      <section class="report error-block">
+        <p class="error-text">Could not complete the audit: {{ result.error }}</p>
+      </section>
+    {% else %}
+      {% set s = result.summary() %}
+      {% if track_summary %}
+        <p class="track-note">
+          Saved to tracker —
+          {{ track_summary.new }} new,
+          {{ track_summary.reopened }} reopened,
+          {{ track_summary.resolved }} auto-resolved,
+          {{ track_summary.unchanged }} still open.
+          <a href="{{ url_for('history', target=result.target) }}">View in tracker →</a>
+        </p>
+      {% endif %}
+      <section class="scorecard">
+        <div class="scorecard-target">
+          <span class="label">TARGET</span>
+          <span class="value">{{ result.target }}</span>
+        </div>
+        <div class="scorecard-tallies">
+          <div class="tally high"><span class="n">{{ s.high }}</span><span class="t">High</span></div>
+          <div class="tally medium"><span class="n">{{ s.medium }}</span><span class="t">Medium</span></div>
+          <div class="tally low"><span class="n">{{ s.low }}</span><span class="t">Low</span></div>
+          <div class="tally pass"><span class="n">{{ s.pass }}</span><span class="t">Pass</span></div>
+        </div>
+      </section>
+
+      <section class="report">
+        {% for f in result.findings %}
+          <article class="finding sev-{{ f.severity }}">
+            <div class="finding-head">
+              <span class="badge">{{ f.severity }}</span>
+              <h3>{{ f.title }}</h3>
+            </div>
+            <p class="detail">{{ f.detail }}</p>
+            {% if f.remediation %}
+              <p class="remediation"><span class="rem-label">Fix —</span> {{ f.remediation }}</p>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+  {% endif %}
+</main>
+
+<footer>
+  <p>Defensive configuration scanner. No credentials, exploits, or attack payloads are sent.</p>
+</footer>
+
+</body>
+</html>

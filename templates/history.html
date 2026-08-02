@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Remediation Tracker — Config Audit</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="case-mark">CASE&nbsp;FILE</div>
+    <h1>Remediation Tracker</h1>
+    <p class="sub">Every issue ever found, across every scan. Re-running a scan auto-resolves anything that no longer reproduces.</p>
+    <nav class="masthead-nav">
+      <a href="{{ url_for('index') }}">New scan</a>
+      <a href="{{ url_for('history') }}" class="active">Remediation tracker</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <p class="flash">{{ messages[0] }}</p>
+    {% endif %}
+  {% endwith %}
+
+  {% if tallies %}
+  <section class="targets-overview">
+    {% for t in tallies %}
+      <a class="target-card {{ 'is-active' if target_filter == t.target }}" href="{{ url_for('history', target=t.target) }}">
+        <span class="target-name">{{ t.target }}</span>
+        <span class="target-stats">
+          <b class="high">{{ t.open_high }}</b> high ·
+          <b class="medium">{{ t.open_medium }}</b> med ·
+          <b class="low">{{ t.open_low }}</b> low open
+          &nbsp;|&nbsp; {{ t.resolved }} resolved · {{ t.ignored }} ignored
+        </span>
+      </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="filters">
+    <form method="GET" class="filter-form">
+      <label>Target
+        <select name="target" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for t in targets %}
+            <option value="{{ t }}" {{ 'selected' if target_filter == t }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select name="status" onchange="this.form.submit()">
+          <option value="">All</option>
+          <option value="open" {{ 'selected' if status_filter == 'open' }}>Open</option>
+          <option value="resolved" {{ 'selected' if status_filter == 'resolved' }}>Resolved</option>
+          <option value="ignored" {{ 'selected' if status_filter == 'ignored' }}>Ignored</option>
+        </select>
+      </label>
+      {% if target_filter or status_filter %}
+        <a class="clear-filters" href="{{ url_for('history') }}">Clear filters</a>
+      {% endif %}
+    </form>
+  </section>
+
+  {% if issues %}
+    <section class="report">
+      {% for i in issues %}
+        <article class="finding sev-{{ i.severity }} status-{{ i.status }}">
+          <div class="finding-head">
+            <span class="badge">{{ i.severity }}</span>
+            <span class="status-pill status-{{ i.status }}">{{ i.status }}</span>
+            <h3>{{ i.title }}</h3>
+          </div>
+          <p class="finding-meta">{{ i.target }} · first seen {{ i.first_seen[:10] }} · last seen {{ i.last_seen[:10] }}{% if i.resolved_at %} · resolved {{ i.resolved_at[:10] }}{% endif %}</p>
+          <p class="detail">{{ i.detail }}</p>
+          {% if i.remediation %}
+            <p class="remediation"><span class="rem-label">Fix —</span> {{ i.remediation }}</p>
+          {% endif %}
+          {% if i.note %}
+            <p class="note"><span class="rem-label">Note —</span> {{ i.note }}</p>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('update_issue_status', issue_id=i.id) }}" class="status-form">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <input type="text" name="note" placeholder="Optional note (e.g. ticket link, reason)">
+            {% if i.status != 'open' %}
+              <button type="submit" name="status" value="open">Reopen</button>
+            {% endif %}
+            {% if i.status != 'resolved' %}
+              <button type="submit" name="status" value="resolved">Mark fixed</button>
+            {% endif %}
+            {% if i.status != 'ignored' %}
+              <button type="submit" name="status" value="ignored" class="ghost">Accept risk / ignore</button>
+            {% endif %}
+          </form>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <p class="empty-state">No tracked issues yet — run a scan from the <a href="{{ url_for('index') }}">New scan</a> page.</p>
+  {% endif %}
+</main>
+
+<footer>
+  <p>Status changes are recorded locally in audit.db. Auto-resolution happens automatically the next time a target is scanned.</p>
+</footer>
+
+</body>
+</html>
